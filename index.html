@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1B1F2A">
+<meta name="description" content="Launcher étudiant : devoirs, agenda et mode concentration sur un seul écran.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Launcher étudiant</title>
+<style>
+:root{--bg:#F6F4EF;--card:#fff;--ink:#1B1F2A;--muted:#4A5366;--line:#E2DED3;--blue:#2F5BEA;--amber:#F2A541;--danger:#B3261E}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;padding-bottom:96px}
+header{padding:20px 20px 8px}
+header h1{margin:0;font-size:24px}
+header p{margin:2px 0 0;color:var(--muted);font-size:14px}
+main{padding:8px 20px}
+section.view{display:none}
+section.view.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.card h2{font-size:16px;margin:0 0 10px}
+.muted{color:var(--muted);font-size:13px}
+.item{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .txt{flex:1;min-width:0}
+.item .title{font-weight:600}
+.done .title{text-decoration:line-through;color:var(--muted)}
+.tag{display:inline-block;font-size:12px;background:#E9E5DA;border-radius:8px;padding:2px 8px;margin-right:6px}
+button{font:inherit;border:0;border-radius:12px;padding:10px 14px;background:var(--blue);color:#fff;font-weight:600;cursor:pointer}
+button.secondary{background:#E9E5DA;color:var(--ink)}
+button.danger{background:transparent;color:var(--danger);padding:4px 6px}
+input{font:inherit;width:100%;padding:10px;border:1px solid #C9C4B8;border-radius:10px;background:#fff}
+form{display:grid;gap:8px}
+.row{display:flex;gap:8px}
+.check{width:22px;height:22px;margin-top:2px;flex:none}
+.timer{font-size:44px;font-weight:700;text-align:center;margin:8px 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--ink);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:transparent;color:#E5E1D8;border-radius:0;padding:8px 4px;font-size:13px;font-weight:500}
+nav button.active{color:#fff;font-weight:700;box-shadow:inset 0 3px 0 var(--amber)}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="greet">Bonjour</h1>
+  <p id="today"></p>
+</header>
+
+<main>
+  <section class="view active" id="v-home">
+    <div class="card">
+      <h2>Mon profil</h2>
+      <form id="profile-form">
+        <select name="level" aria-label="Niveau d'études" style="padding:10px;border:1px solid #C9C4B8;border-radius:10px;font:inherit;background:#fff">
+          <option value="">Choisir mon niveau</option>
+          <option value="Lycée – Générale">Lycée – voie générale (seconde à terminale)</option>
+          <option value="Lycée – Technologique">Lycée – voie technologique</option>
+          <option value="Lycée – Professionnel">Lycée – voie professionnelle</option>
+          <option value="BTS / BUT">BTS / BUT</option>
+          <option value="Université (Licence)">Université (licence)</option>
+          <option value="Classe préparatoire">Classe préparatoire</option>
+          <option value="Alternance">Alternance</option>
+        </select>
+        <select name="grade" aria-label="Classe" style="padding:10px;border:1px solid #C9C4B8;border-radius:10px;font:inherit;background:#fff">
+          <option value="">Classe (voie générale)</option>
+          <option value="Seconde">Seconde</option>
+          <option value="Première">Première</option>
+          <option value="Terminale">Terminale</option>
+        </select>
+        <input name="track" placeholder="Spécialités (ex. Maths, Physique-chimie, SES)" aria-label="Filière ou spécialité">
+        <input name="goal" placeholder="Objectif d'orientation (ex. École d'ingénieurs)" aria-label="Objectif d'orientation">
+        <button type="submit">Enregistrer</button>
+      </form>
+      <p class="muted" id="profile-summary"></p>
+    </div>
+    <div class="card">
+      <h2>Prochain cours</h2>
+      <div id="next" class="muted">Aucun cours importé. Ajoute ton agenda dans l'onglet Agenda.</div>
+    </div>
+    <div class="card">
+      <h2>Devoirs à rendre</h2>
+      <div id="home-tasks"></div>
+    </div>
+    <div class="card">
+      <h2>Mode concentration</h2>
+      <div class="timer" id="timer" aria-live="polite">25:00</div>
+      <div class="row">
+        <button id="t-start" type="button">Démarrer</button>
+        <button class="secondary" id="t-reset" type="button">Réinitialiser</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-tasks">
+    <div class="card">
+      <h2>Nouveau devoir</h2>
+      <form id="task-form">
+        <input name="subject" list="subjects" placeholder="Matière (ex. Philo)" required aria-label="Matière">
+        <datalist id="subjects"></datalist>
+        <input name="title" placeholder="Devoir (ex. Dissertation)" required aria-label="Titre du devoir">
+        <input name="due" type="date" required aria-label="Date limite">
+        <button type="submit">Ajouter</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Mes devoirs</h2>
+      <div id="task-list"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-agenda">
+    <div class="card">
+      <h2>Importer un agenda (.ics)</h2>
+      <p class="muted">Exporte ton emploi du temps depuis ton ENT ou ton calendrier, puis choisis le fichier .ics.</p>
+      <input type="file" id="ics" accept=".ics,text/calendar" aria-label="Fichier .ics">
+      <p class="muted" id="ics-msg"></p>
+    </div>
+    <div class="card">
+      <h2>Prochains cours</h2>
+      <div id="agenda-list"></div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button type="button" data-view="v-home" class="active">Accueil</button>
+  <button type="button" data-view="v-tasks">Devoirs</button>
+  <button type="button" data-view="v-agenda">Agenda</button>
+</nav>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+let tasks = load('tasks', []);
+let events = load('events', []).map(e => ({ ...e, start: new Date(e.start), end: new Date(e.end) }));
+
+const fmtDate = s => new Date(s + 'T00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+const fmtDay = d => d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+const fmtTime = d => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+function show(id) {
+  document.querySelectorAll('section.view').forEach(s => s.classList.toggle('active', s.id === id));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.view === id));
+}
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+
+/* ---------- Devoirs ---------- */
+function renderTasks() {
+  const sorted = [...tasks].sort((a, b) => (a.done - b.done) || a.due.localeCompare(b.due));
+  $('#task-list').innerHTML = sorted.length
+    ? sorted.map(t => `
+      <div class="item ${t.done ? 'done' : ''}">
+        <input type="checkbox" class="check" data-id="${t.id}" ${t.done ? 'checked' : ''} aria-label="Fait : ${esc(t.title)}">
+        <div class="txt">
+          <div class="title">${esc(t.title)}</div>
+          <div class="muted"><span class="tag">${esc(t.subject)}</span>${fmtDate(t.due)}</div>
+        </div>
+        <button class="danger" data-del="${t.id}" type="button" aria-label="Supprimer ${esc(t.title)}">Supprimer</button>
+      </div>`).join('')
+    : '<p class="muted">Aucun devoir pour le moment.</p>';
+
+  const todo = sorted.filter(t => !t.done).slice(0, 3);
+  $('#home-tasks').innerHTML = todo.length
+    ? todo.map(t => `<div class="item"><div class="txt"><div class="title">${esc(t.title)}</div><div class="muted">${esc(t.subject)} · ${fmtDate(t.due)}</div></div></div>`).join('')
+    : '<p class="muted">Rien à rendre. Bien joué.</p>';
+
+  save('tasks', tasks);
+}
+
+$('#task-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  tasks.push({ id: uid(), subject: f.get('subject').trim(), title: f.get('title').trim(), due: f.get('due'), done: false });
+  e.target.reset();
+  renderTasks();
+});
+
+$('#task-list').addEventListener('click', e => {
+  const id = e.target.dataset.del;
+  if (id) { tasks = tasks.filter(t => t.id !== id); renderTasks(); }
+});
+
+$('#task-list').addEventListener('change', e => {
+  const id = e.target.dataset.id;
+  const t = tasks.find(x => x.id === id);
+  if (t) { t.done = e.target.checked; renderTasks(); }
+});
+
+/* ---------- Agenda ---------- */
+function parseICSDate(v) {
+  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/.exec(v);
+  if (m) {
+    const [, y, mo, d, h, mi, s, z] = m;
+    return z ? new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s)) : new Date(+y, +mo - 1, +d, +h, +mi, +s);
+  }
+  const dm = /^(\d{4})(\d{2})(\d{2})$/.exec(v);
+  if (dm) return new Date(+dm[1], +dm[2] - 1, +dm[3]);
+  return new Date(NaN);
+}
+
+const unescapeICS = s => s.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1');
+
+function parseICS(text) {
+  const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
+  const out = [];
+  let cur = null;
+  for (const line of lines) {
+    if (line === 'BEGIN:VEVENT') { cur = {}; continue; }
+    if (line === 'END:VEVENT') { if (cur && cur.DTSTART && cur.DTEND) out.push(cur); cur = null; continue; }
+    if (!cur) continue;
+    const i = line.indexOf(':');
+    if (i < 0) continue;
+    cur[line.slice(0, i).split(';')[0]] = line.slice(i + 1);
+  }
+  return out
+    .map(e => ({
+      title: unescapeICS(e.SUMMARY || 'Cours'),
+      location: unescapeICS(e.LOCATION || ''),
+      start: parseICSDate(e.DTSTART).toISOString(),
+      end: parseICSDate(e.DTEND).toISOString()
+    }))
+    .filter(e => !isNaN(Date.parse(e.start)) && !isNaN(Date.parse(e.end)));
+}
+
+function upcoming() {
+  const now = new Date();
+  return events.filter(e => e.end >= now).sort((a, b) => a.start - b.start);
+}
+
+function renderAgenda() {
+  const list = upcoming().slice(0, 30);
+  $('#agenda-list').innerHTML = list.length
+    ? list.map(e => `
+      <div class="item">
+        <div class="txt">
+          <div class="title">${esc(e.title)}</div>
+          <div class="muted">${fmtDay(e.start)} · ${fmtTime(e.start)} – ${fmtTime(e.end)}${e.location ? ' · ' + esc(e.location) : ''}</div>
+        </div>
+      </div>`).join('')
+    : '<p class="muted">Aucun cours à venir. Importe un fichier .ics.</p>';
+}
+
+function renderHome() {
+  const next = upcoming()[0];
+  if (!next) { $('#next').textContent = "Aucun cours importé. Ajoute ton agenda dans l'onglet Agenda."; return; }
+  const minutes = Math.round((next.start - new Date()) / 60000);
+  const when = minutes > 0 && minutes < 120 ? `dans ${minutes} min` : fmtDay(next.start);
+  $('#next').innerHTML = `<div class="muted">${when}</div><div class="title" style="font-weight:600;font-size:18px;margin-top:4px">${esc(next.title)}</div><div class="muted" style="margin-top:4px">${fmtTime(next.start)} – ${fmtTime(next.end)}${next.location ? ' · ' + esc(next.location) : ''}</div>`;
+}
+
+$('#ics').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const parsed = parseICS(await file.text());
+  events = parsed.map(p => ({ ...p, start: new Date(p.start), end: new Date(p.end) }));
+  save('events', parsed);
+  $('#ics-msg').textContent = parsed.length + ' événement(s) importé(s).';
+  renderAgenda();
+  renderHome();
+});
+
+/* ---------- Mode concentration ---------- */
+const FOCUS_SECONDS = 25 * 60;
+let remaining = FOCUS_SECONDS;
+let timerId = null;
+
+function renderTimer() {
+  const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+  const s = String(remaining % 60).padStart(2, '0');
+  $('#timer').textContent = remaining > 0 ? `${m}:${s}` : 'Terminé';
+}
+
+$('#t-start').addEventListener('click', () => {
+  if (timerId) {
+    clearInterval(timerId); timerId = null;
+    $('#t-start').textContent = 'Reprendre';
+    return;
+  }
+  if (remaining <= 0) remaining = FOCUS_SECONDS;
+  $('#t-start').textContent = 'Pause';
+  timerId = setInterval(() => {
+    remaining--;
+    renderTimer();
+    if (remaining <= 0) {
+      clearInterval(timerId); timerId = null;
+      $('#t-start').textContent = 'Démarrer';
+    }
+  }, 1000);
+});
+
+$('#t-reset').addEventListener('click', () => {
+  clearInterval(timerId); timerId = null;
+  remaining = FOCUS_SECONDS;
+  $('#t-start').textContent = 'Démarrer';
+  renderTimer();
+});
+
+/* ---------- Profil étudiant ---------- */
+// Matières proposées par niveau. À valider avec de vrais étudiants et les programmes officiels.
+const PROGRAMMES = {
+  'Lycée – Générale': ['Français', 'Philosophie', 'Histoire-géographie', 'Enseignement scientifique', 'Mathématiques', 'Physique-chimie', 'SVT', 'SES', 'NSI', 'Sciences de l’ingénieur', 'Anglais', 'Langues et cultures étrangères', 'Humanités, littérature et philosophie', 'Histoire-géographie, géopolitique et sciences politiques', 'Droit et grands enjeux du monde contemporain', 'Arts', 'Biologie-écologie', 'EPS'],
+  'Lycée – Technologique': ['Mathématiques', 'Physique-chimie', 'Économie et gestion', 'Droit', 'Anglais', 'Français'],
+  'Lycée – Professionnel': ['Français', 'Mathématiques', 'Économie-gestion', 'Prévention santé environnement', 'Anglais'],
+  'BTS / BUT': ['Management', 'Comptabilité', 'Informatique', 'Droit', 'Communication', 'Anglais'],
+  'Université (Licence)': ['Cours magistral', 'TD', 'TP', 'Méthodologie', 'Anglais'],
+  'Classe préparatoire': ['Mathématiques', 'Physique', 'Informatique', 'Français', 'Anglais'],
+  'Alternance': ['Projet entreprise', 'Cours école', 'Rapport d’alternance', 'Anglais']
+};
+
+// Matières par classe en voie générale. À vérifier avec les programmes officiels.
+const GRADE_SUBJECTS = {
+  'Seconde': ['Français', 'Histoire-géographie', 'Mathématiques', 'Physique-chimie', 'SVT', 'SES', 'SNT', 'Anglais', 'EPS', 'Enseignements d’exploration'],
+  'Première': ['Français', 'Histoire-géographie', 'Enseignement scientifique', 'Anglais', 'EPS', 'Mathématiques', 'Physique-chimie', 'SVT', 'SES', 'NSI', 'HLP', 'HGGSP', 'LLCE', 'Arts', 'Biologie-écologie', 'Sciences de l’ingénieur', 'Droit et grands enjeux du monde contemporain'],
+  'Terminale': ['Philosophie', 'Histoire-géographie', 'Enseignement scientifique', 'Anglais', 'EPS', 'Mathématiques', 'Mathématiques expertes', 'Mathématiques complémentaires', 'Physique-chimie', 'SVT', 'SES', 'NSI', 'HLP', 'HGGSP', 'LLCE', 'Arts', 'Biologie-écologie', 'Sciences de l’ingénieur', 'Droit et grands enjeux du monde contemporain']
+};
+
+let profile = { level: '', grade: '', track: '', goal: '', ...load('profile', {}) };
+
+function renderProfile() {
+  const form = $('#profile-form');
+  form.level.value = profile.level;
+  form.grade.value = profile.grade;
+  form.track.value = profile.track;
+  form.goal.value = profile.goal;
+  const parts = [profile.level, profile.grade, profile.track].filter(Boolean);
+  $('#profile-summary').textContent = parts.length
+    ? 'Profil : ' + parts.join(' · ') + (profile.goal ? ' · Objectif : ' + profile.goal : '')
+    : 'Renseigne ton niveau pour recevoir des matières adaptées.';
+  const list = (profile.level === 'Lycée – Générale' && GRADE_SUBJECTS[profile.grade]) || PROGRAMMES[profile.level] || [];
+  $('#subjects').innerHTML = list.map(s => `<option value="${esc(s)}">`).join('');
+}
+
+$('#profile-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  profile = { level: f.get('level'), grade: f.get('grade'), track: f.get('track').trim(), goal: f.get('goal').trim() };
+  save('profile', profile);
+  renderProfile();
+});
+
+/* ---------- Démarrage ---------- */
+$('#greet').textContent = new Date().getHours() < 18 ? 'Bonjour' : 'Bonsoir';
+const todayLabel = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+$('#today').textContent = todayLabel.charAt(0).toUpperCase() + todayLabel.slice(1);
+
+renderProfile();
+renderTasks();
+renderAgenda();
+renderHome();
+renderTimer();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
